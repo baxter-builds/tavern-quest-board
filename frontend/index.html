@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tavern Quest Board — on Gno.land</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; font-family: Georgia, 'Times New Roman', serif; background:#171310; color:#e8dcc3; }
+  header { padding:2rem 1.25rem 1rem; text-align:center; border-bottom:2px solid #4a3826; background:radial-gradient(ellipse at top,#2a2019,#171310 70%); }
+  h1 { margin:0 0 .4rem; font-size:2.2rem; letter-spacing:.02em; }
+  .sub { color:#c9b48a; max-width:44rem; margin:0 auto; line-height:1.5; }
+  main { max-width:56rem; margin:0 auto; padding:1.5rem 1.25rem 3rem; }
+  .card { background:#211a14; border:1px solid #4a3826; border-radius:.6rem; padding:1.1rem 1.25rem; margin-bottom:1rem; }
+  .card h2 { margin:.1rem 0 .6rem; font-size:1.25rem; color:#f0c96a; }
+  .meta { color:#b8a583; font-size:.9rem; }
+  .reward { color:#f0c96a; font-weight:bold; }
+  a { color:#8ec9ff; }
+  .btn { display:inline-block; background:#6b4a1f; color:#ffe9b8; border:1px solid #a97c3f; border-radius:.4rem; padding:.45rem .9rem; text-decoration:none; margin:.2rem .2rem .2rem 0; font-size:.95rem; }
+  .btn:hover { background:#7d5725; }
+  code { background:#120e0a; padding:.1rem .3rem; border-radius:.25rem; font-size:.85em; }
+  .status { text-transform:capitalize; }
+  #err { color:#ff9d8a; }
+  footer { text-align:center; color:#8a7a5c; padding:1rem; font-size:.85rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🍻 Tavern Quest Board</h1>
+  <p class="sub">Post a quest, escrow points, and let another adventurer earn them.
+  A fully on-chain quest board built as a Gno realm on the Gno.land Onyx testnet.</p>
+</header>
+<main>
+  <div class="card">
+    <h2>Live board</h2>
+    <p class="meta" id="netinfo">Reading realm state from the Onyx testnet…</p>
+    <p id="err"></p>
+    <div id="board"></div>
+    <p>
+      <a class="btn" id="gnoweb" href="#" target="_blank" rel="noopener">Open the realm on gnoweb</a>
+      <a class="btn" id="leaderboard" href="#" target="_blank" rel="noopener">Leaderboard</a>
+      <a class="btn" id="help" href="#" target="_blank" rel="noopener">How it works</a>
+    </p>
+    <p class="meta">To play, open the realm on gnoweb and use the <strong>Actions</strong> tab
+    (Join → PostQuest / ClaimQuest → SubmitProof → ApproveQuest), or call the same
+    functions with <code>gnokey</code> — see the README for copy-paste commands.</p>
+  </div>
+  <div class="card">
+    <h2>How the loop works</h2>
+    <p>1. <strong>Join</strong> with a tavern name — you start with 100 points.<br>
+    2. <strong>Post a quest</strong> — the reward is escrowed from your balance.<br>
+    3. <strong>Claim</strong> someone else's quest and <strong>submit proof</strong> of the work.<br>
+    4. The poster <strong>approves</strong> — you are paid and gain reputation.<br>
+    Points are earned only by completing quests, so the leaderboard runs on real work.</p>
+  </div>
+</main>
+<footer>Tavern Quest Board · Gnome Tavern Hackathon · Realm source is public in this repository</footer>
+<script>
+// Set these two constants after deployment (see README "Deploy").
+const RPC = "https://rpc.onyx.testnets.gno.land:443";
+const PKGPATH = "gno.land/r/g1lvpktpk3zffvqe40hp4xdf872p58r6uy8n9947/questboard";
+const GNOWEB = "https://onyx.testnets.gno.land/r/" + PKGPATH.replace("gno.land/r/", "");
+
+document.getElementById("gnoweb").href = GNOWEB;
+document.getElementById("leaderboard").href = GNOWEB + ":leaderboard";
+document.getElementById("help").href = GNOWEB + ":help";
+document.getElementById("netinfo").textContent =
+  "Realm: " + PKGPATH + " · RPC: " + RPC;
+
+async function qrender(path) {
+  const data = PKGPATH + ":" + path; // vm/qrender expects "<pkgpath>:<path>"
+  const res = await fetch(RPC, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0", id: "1", method: "abci_query",
+      params: { path: "vm/qrender", data: data }
+    })
+  });
+  const j = await res.json();
+  const r = j.result && j.result.response;
+  if (!r || !r.value) throw new Error("empty qrender response");
+  return atob(r.value);
+}
+
+// Minimal Markdown-to-HTML for the board page (headings, bold, links, lists).
+function mdToHtml(md) {
+  const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  return md.split("\n").map(line => {
+    let l = esc(line)
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (m, t, u) => {
+        const href = u.startsWith(":") ? GNOWEB + u : (u.startsWith("$") ? GNOWEB + u : u);
+        return '<a href="' + href + '" target="_blank" rel="noopener">' + t + "</a>";
+      })
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    if (l.startsWith("## ")) return "<h3>" + l.slice(3) + "</h3>";
+    if (l.startsWith("# ")) return "<h2>" + l.slice(2) + "</h2>";
+    if (l.startsWith("- ")) return "<p>• " + l.slice(2) + "</p>";
+    return l ? "<p>" + l + "</p>" : "";
+  }).join("\n");
+}
+
+(async () => {
+  try {
+    const md = await qrender("");
+    document.getElementById("board").innerHTML = mdToHtml(md);
+  } catch (e) {
+    document.getElementById("err").textContent =
+      "Could not read the realm from the RPC (" + e.message + "). " +
+      "If the realm was just deployed, wait a few seconds and reload; " +
+      "otherwise use the gnoweb link above.";
+  }
+})();
+</script>
+</body>
+</html>
