@@ -4,7 +4,7 @@
 **Live deployment (Onyx testnet):** https://onyx.testnets.gno.land/r/g1lvpktpk3zffvqe40hp4xdf872p58r6uy8n9947/questboard
 **Deploy tx:** YSEHzHJBIxDMcrfb8r3+W0bgUci+8g0v7G/R2oVjtak= (height 1706323)
 **GitHub repo:** <PUBLIC_GITHUB_URL>
-**Demo video:** <VIDEO_URL>
+**Demo video:** https://youtu.be/qthYHe0p1sI
 **Team X:** https://x.com/DRamahdani79071
 **Deadline:** 2026-12-18 01:00 UTC (08:00 WIB). Winners complete KYC before payout (organizer deadline Dec 22).
 
